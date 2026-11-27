@@ -1,0 +1,67 @@
+{{- range .Values.services }}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: pg-{{ . }}}
+spec:
+  selector: {app: pg-{{ . }}}
+  ports: [{name: pg, port: 5432}, {name: metrics, port: 9187}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: pg-{{ . }}}
+spec:
+  serviceName: pg-{{ . }}
+  replicas: 1
+  selector: {matchLabels: {app: pg-{{ . }}}}
+  template:
+    metadata: {labels: {app: pg-{{ . }}}}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          args: ["-c","max_connections=60"]
+          env:
+            - {name: POSTGRES_DB, value: exchange}
+            - {name: POSTGRES_USER, value: postgres}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: exchange-secrets, key: ADMIN_{{ . | upper }}}}
+            - name: APP_PASSWORD
+              valueFrom: {secretKeyRef: {name: exchange-secrets, key: DB_{{ . | upper }}}}
+            - name: MONITOR_PASSWORD
+              valueFrom: {secretKeyRef: {name: exchange-secrets, key: MONITOR_PASSWORD}}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          readinessProbe: {exec: {command: [pg_isready,-U,exchange]}, periodSeconds: 5}
+          resources: {requests: {cpu: 50m, memory: 80Mi}, limits: {cpu: "1", memory: 256Mi}}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: init, mountPath: /docker-entrypoint-initdb.d}
+        - name: exporter
+          image: prometheuscommunity/postgres-exporter:v0.16.0
+          env:
+            - {name: DATA_SOURCE_URI, value: "localhost:5432/exchange?sslmode=disable"}
+            - {name: DATA_SOURCE_USER, value: monitor}
+            - name: DATA_SOURCE_PASS
+              valueFrom: {secretKeyRef: {name: exchange-secrets, key: MONITOR_PASSWORD}}
+      volumes: [{name: init, configMap: {name: pg-init}}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: {{ $.Values.storage }}}}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: pg-init}
+data:
+  init.sh: |
+    #!/bin/sh
+    psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v pwd="$MONITOR_PASSWORD" -v app_pwd="$APP_PASSWORD" <<'SQL'
+    CREATE ROLE exchange LOGIN PASSWORD :'app_pwd';
+    GRANT CONNECT ON DATABASE exchange TO exchange;
+    GRANT USAGE, CREATE ON SCHEMA public TO exchange;
+    CREATE ROLE monitor LOGIN PASSWORD :'pwd';
+    GRANT pg_monitor TO monitor;
+    SQL
+

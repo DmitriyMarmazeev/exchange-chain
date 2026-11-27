@@ -1,0 +1,10 @@
+image: exchange-chain:local
+maxLength: 12
+searchBudget: 20000
+storage: 1Gi
+services:
+  - auth
+  - listings
+  - matching
+  - deals
+

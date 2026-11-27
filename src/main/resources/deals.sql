@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS deal(id uuid PRIMARY KEY, ring text NOT NULL, signature text UNIQUE NOT NULL, status text NOT NULL, expires timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS vote(deal uuid REFERENCES deal, participant text, PRIMARY KEY(deal,participant));
+ALTER TABLE deal ADD COLUMN IF NOT EXISTS request_id text NOT NULL DEFAULT '';
+ALTER TABLE deal ADD COLUMN IF NOT EXISTS next_try timestamptz NOT NULL DEFAULT now();
+ALTER TABLE deal ADD COLUMN IF NOT EXISTS trace_parent text NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS member(deal uuid REFERENCES deal, lot uuid NOT NULL, version bigint NOT NULL, owner_name text NOT NULL, PRIMARY KEY(deal,lot), UNIQUE(deal,owner_name));
+CREATE INDEX IF NOT EXISTS member_by_lot ON member(lot);
+CREATE TABLE IF NOT EXISTS history(seq bigserial PRIMARY KEY, deal uuid REFERENCES deal, status text NOT NULL);
+CREATE INDEX IF NOT EXISTS history_deal ON history(deal,seq);
+CREATE TABLE IF NOT EXISTS seen(id uuid PRIMARY KEY,version bigint NOT NULL);

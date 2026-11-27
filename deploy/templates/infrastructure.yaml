@@ -1,0 +1,1028 @@
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "gateway"
+  },
+  "spec": {
+    "selector": {
+      "app": "gateway"
+    },
+    "ports": [
+      {
+        "name": "http",
+        "port": 8080,
+        "protocol": "TCP"
+      }
+    ]
+  }
+}
+---
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "gateway"
+  },
+  "spec": {
+    "replicas": 1,
+    "strategy": {
+      "type": "Recreate"
+    },
+    "selector": {
+      "matchLabels": {
+        "app": "gateway"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "gateway"
+        }
+      },
+      "spec": {
+        "volumes": [
+          {
+            "name": "gateway-config",
+            "configMap": {
+              "name": "gateway-config"
+            }
+          }
+        ],
+        "containers": [
+          {
+            "name": "gateway",
+            "image": "krakend:2.10",
+            "env": [],
+            "volumeMounts": [
+              {
+                "name": "gateway-config",
+                "mountPath": "/etc/krakend"
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "50m",
+                "memory": "64Mi"
+              },
+              "limits": {
+                "cpu": "2",
+                "memory": "256Mi"
+              }
+            },
+            "readinessProbe": {
+              "tcpSocket": {
+                "port": 8080
+              },
+              "periodSeconds": 5
+            }
+          }
+        ]
+      }
+    }
+  }
+}
+---
+{
+  "apiVersion": "v1",
+  "kind": "PersistentVolumeClaim",
+  "metadata": {
+    "name": "redis-data"
+  },
+  "spec": {
+    "accessModes": [
+      "ReadWriteOnce"
+    ],
+    "resources": {
+      "requests": {
+        "storage": "1Gi"
+      }
+    }
+  }
+}
+---
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "redis"
+  },
+  "spec": {
+    "selector": {
+      "app": "redis"
+    },
+    "ports": [
+      {
+        "name": "redis",
+        "port": 6379,
+        "protocol": "TCP"
+      }
+    ]
+  }
+}
+---
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "redis"
+  },
+  "spec": {
+    "replicas": 1,
+    "strategy": {
+      "type": "Recreate"
+    },
+    "selector": {
+      "matchLabels": {
+        "app": "redis"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "redis"
+        }
+      },
+      "spec": {
+        "volumes": [
+          {
+            "name": "redis-data",
+            "persistentVolumeClaim": {
+              "claimName": "redis-data"
+            }
+          }
+        ],
+        "containers": [
+          {
+            "name": "redis",
+            "image": "redis:7-alpine",
+            "env": [
+              {
+                "name": "REDIS_PASSWORD",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "exchange-secrets",
+                    "key": "REDIS_PASSWORD"
+                  }
+                }
+              }
+            ],
+            "command": [
+              "sh",
+              "-ec"
+            ],
+            "args": [
+              "exec redis-server --appendonly yes --requirepass \"$REDIS_PASSWORD\""
+            ],
+            "volumeMounts": [
+              {
+                "name": "redis-data",
+                "mountPath": "/data"
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "50m",
+                "memory": "64Mi"
+              },
+              "limits": {
+                "cpu": "2",
+                "memory": "256Mi"
+              }
+            },
+            "readinessProbe": {
+              "tcpSocket": {
+                "port": 6379
+              },
+              "periodSeconds": 5
+            }
+          }
+        ]
+      }
+    }
+  }
+}
+---
+{
+  "apiVersion": "v1",
+  "kind": "PersistentVolumeClaim",
+  "metadata": {
+    "name": "kafka-data"
+  },
+  "spec": {
+    "accessModes": [
+      "ReadWriteOnce"
+    ],
+    "resources": {
+      "requests": {
+        "storage": "1Gi"
+      }
+    }
+  }
+}
+---
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "kafka"
+  },
+  "spec": {
+    "selector": {
+      "app": "kafka"
+    },
+    "ports": [
+      {
+        "name": "broker",
+        "port": 9092,
+        "protocol": "TCP"
+      },
+      {
+        "name": "controller",
+        "port": 9093,
+        "protocol": "TCP"
+      }
+    ],
+    "publishNotReadyAddresses": true
+  }
+}
+---
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "kafka"
+  },
+  "spec": {
+    "replicas": 1,
+    "strategy": {
+      "type": "Recreate"
+    },
+    "selector": {
+      "matchLabels": {
+        "app": "kafka"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "kafka"
+        }
+      },
+      "spec": {
+        "volumes": [
+          {
+            "name": "kafka-data",
+            "persistentVolumeClaim": {
+              "claimName": "kafka-data"
+            }
+          }
+        ],
+        "containers": [
+          {
+            "name": "kafka",
+            "image": "apache/kafka:3.9.0",
+            "env": [
+              {
+                "name": "KAFKA_NODE_ID",
+                "value": "1"
+              },
+              {
+                "name": "KAFKA_PROCESS_ROLES",
+                "value": "broker,controller"
+              },
+              {
+                "name": "KAFKA_LISTENERS",
+                "value": "PLAINTEXT://:9092,CONTROLLER://:9093"
+              },
+              {
+                "name": "KAFKA_ADVERTISED_LISTENERS",
+                "value": "PLAINTEXT://kafka:9092"
+              },
+              {
+                "name": "KAFKA_CONTROLLER_LISTENER_NAMES",
+                "value": "CONTROLLER"
+              },
+              {
+                "name": "KAFKA_LISTENER_SECURITY_PROTOCOL_MAP",
+                "value": "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT"
+              },
+              {
+                "name": "KAFKA_CONTROLLER_QUORUM_VOTERS",
+                "value": "1@kafka:9093"
+              },
+              {
+                "name": "KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR",
+                "value": "1"
+              },
+              {
+                "name": "KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR",
+                "value": "1"
+              },
+              {
+                "name": "KAFKA_TRANSACTION_STATE_LOG_MIN_ISR",
+                "value": "1"
+              },
+              {
+                "name": "KAFKA_LOG_DIRS",
+                "value": "/data/kraft"
+              },
+              {
+                "name": "KAFKA_HEAP_OPTS",
+                "value": "-Xmx384m -Xms128m"
+              },
+              {
+                "name": "CLUSTER_ID",
+                "value": "MkU3OEVBNTcwNTJENDM2Qk"
+              }
+            ],
+            "volumeMounts": [
+              {
+                "name": "kafka-data",
+                "mountPath": "/data"
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "50m",
+                "memory": "64Mi"
+              },
+              "limits": {
+                "cpu": "2",
+                "memory": "900Mi"
+              }
+            },
+            "readinessProbe": {
+              "tcpSocket": {
+                "port": 9092
+              },
+              "periodSeconds": 5
+            }
+          }
+        ],
+        "securityContext": {
+          "fsGroup": 1000
+        }
+      }
+    }
+  }
+}
+---
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "jaeger"
+  },
+  "spec": {
+    "selector": {
+      "app": "jaeger"
+    },
+    "ports": [
+      {
+        "name": "ui",
+        "port": 16686,
+        "protocol": "TCP"
+      },
+      {
+        "name": "otlp",
+        "port": 4318,
+        "protocol": "TCP"
+      }
+    ]
+  }
+}
+---
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "jaeger"
+  },
+  "spec": {
+    "replicas": 1,
+    "strategy": {
+      "type": "Recreate"
+    },
+    "selector": {
+      "matchLabels": {
+        "app": "jaeger"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "jaeger"
+        }
+      },
+      "spec": {
+        "volumes": [],
+        "containers": [
+          {
+            "name": "jaeger",
+            "image": "jaegertracing/all-in-one:1.68.0",
+            "env": [
+              {
+                "name": "COLLECTOR_OTLP_ENABLED",
+                "value": "true"
+              }
+            ],
+            "volumeMounts": [],
+            "resources": {
+              "requests": {
+                "cpu": "50m",
+                "memory": "64Mi"
+              },
+              "limits": {
+                "cpu": "2",
+                "memory": "256Mi"
+              }
+            },
+            "readinessProbe": {
+              "tcpSocket": {
+                "port": 16686
+              },
+              "periodSeconds": 5
+            }
+          }
+        ]
+      }
+    }
+  }
+}
+---
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "prometheus"
+  },
+  "spec": {
+    "selector": {
+      "app": "prometheus"
+    },
+    "ports": [
+      {
+        "name": "http",
+        "port": 9090,
+        "protocol": "TCP"
+      }
+    ]
+  }
+}
+---
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "prometheus"
+  },
+  "spec": {
+    "replicas": 1,
+    "strategy": {
+      "type": "Recreate"
+    },
+    "selector": {
+      "matchLabels": {
+        "app": "prometheus"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "prometheus"
+        }
+      },
+      "spec": {
+        "volumes": [
+          {
+            "name": "metrics-config",
+            "configMap": {
+              "name": "metrics-config"
+            }
+          }
+        ],
+        "containers": [
+          {
+            "name": "prometheus",
+            "image": "prom/prometheus:v2.55.1",
+            "env": [],
+            "volumeMounts": [
+              {
+                "name": "metrics-config",
+                "mountPath": "/etc/prometheus"
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "50m",
+                "memory": "64Mi"
+              },
+              "limits": {
+                "cpu": "2",
+                "memory": "512Mi"
+              }
+            },
+            "readinessProbe": {
+              "tcpSocket": {
+                "port": 9090
+              },
+              "periodSeconds": 5
+            }
+          }
+        ]
+      }
+    }
+  }
+}
+---
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "grafana"
+  },
+  "spec": {
+    "selector": {
+      "app": "grafana"
+    },
+    "ports": [
+      {
+        "name": "http",
+        "port": 3000,
+        "protocol": "TCP"
+      }
+    ]
+  }
+}
+---
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "grafana"
+  },
+  "spec": {
+    "replicas": 1,
+    "strategy": {
+      "type": "Recreate"
+    },
+    "selector": {
+      "matchLabels": {
+        "app": "grafana"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "grafana"
+        }
+      },
+      "spec": {
+        "volumes": [
+          {
+            "name": "grafana-source",
+            "configMap": {
+              "name": "grafana-source"
+            }
+          },
+          {
+            "name": "grafana-dashboards",
+            "configMap": {
+              "name": "grafana-dashboards"
+            }
+          },
+          {
+            "name": "grafana-provider",
+            "configMap": {
+              "name": "grafana-provider"
+            }
+          }
+        ],
+        "containers": [
+          {
+            "name": "grafana",
+            "image": "grafana/grafana:11.5.2",
+            "env": [
+              {
+                "name": "GF_SECURITY_ADMIN_PASSWORD",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "exchange-secrets",
+                    "key": "GRAFANA_PASSWORD"
+                  }
+                }
+              }
+            ],
+            "volumeMounts": [
+              {
+                "name": "grafana-source",
+                "mountPath": "/etc/grafana/provisioning/datasources"
+              },
+              {
+                "name": "grafana-dashboards",
+                "mountPath": "/var/lib/exchange-dashboards"
+              },
+              {
+                "name": "grafana-provider",
+                "mountPath": "/etc/grafana/provisioning/dashboards"
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "50m",
+                "memory": "64Mi"
+              },
+              "limits": {
+                "cpu": "2",
+                "memory": "384Mi"
+              }
+            },
+            "readinessProbe": {
+              "tcpSocket": {
+                "port": 3000
+              },
+              "periodSeconds": 5
+            }
+          }
+        ]
+      }
+    }
+  }
+}
+---
+{
+  "apiVersion": "v1",
+  "kind": "PersistentVolumeClaim",
+  "metadata": {
+    "name": "mongo-data"
+  },
+  "spec": {
+    "accessModes": [
+      "ReadWriteOnce"
+    ],
+    "resources": {
+      "requests": {
+        "storage": "1Gi"
+      }
+    }
+  }
+}
+---
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "mongo"
+  },
+  "spec": {
+    "selector": {
+      "app": "mongo"
+    },
+    "ports": [
+      {
+        "name": "db",
+        "port": 27017,
+        "protocol": "TCP"
+      }
+    ]
+  }
+}
+---
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "mongo"
+  },
+  "spec": {
+    "replicas": 1,
+    "strategy": {
+      "type": "Recreate"
+    },
+    "selector": {
+      "matchLabels": {
+        "app": "mongo"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "mongo"
+        }
+      },
+      "spec": {
+        "volumes": [
+          {
+            "name": "mongo-data",
+            "persistentVolumeClaim": {
+              "claimName": "mongo-data"
+            }
+          }
+        ],
+        "containers": [
+          {
+            "name": "mongo",
+            "image": "mongo:7",
+            "env": [],
+            "volumeMounts": [
+              {
+                "name": "mongo-data",
+                "mountPath": "/data/db"
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "50m",
+                "memory": "64Mi"
+              },
+              "limits": {
+                "cpu": "2",
+                "memory": "600Mi"
+              }
+            },
+            "readinessProbe": {
+              "tcpSocket": {
+                "port": 27017
+              },
+              "periodSeconds": 5
+            }
+          }
+        ]
+      }
+    }
+  }
+}
+---
+{
+  "apiVersion": "v1",
+  "kind": "PersistentVolumeClaim",
+  "metadata": {
+    "name": "search-data"
+  },
+  "spec": {
+    "accessModes": [
+      "ReadWriteOnce"
+    ],
+    "resources": {
+      "requests": {
+        "storage": "1Gi"
+      }
+    }
+  }
+}
+---
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "opensearch"
+  },
+  "spec": {
+    "selector": {
+      "app": "opensearch"
+    },
+    "ports": [
+      {
+        "name": "http",
+        "port": 9200,
+        "protocol": "TCP"
+      }
+    ]
+  }
+}
+---
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "opensearch"
+  },
+  "spec": {
+    "replicas": 1,
+    "strategy": {
+      "type": "Recreate"
+    },
+    "selector": {
+      "matchLabels": {
+        "app": "opensearch"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "opensearch"
+        }
+      },
+      "spec": {
+        "volumes": [
+          {
+            "name": "search-data",
+            "persistentVolumeClaim": {
+              "claimName": "search-data"
+            }
+          }
+        ],
+        "containers": [
+          {
+            "name": "opensearch",
+            "image": "opensearchproject/opensearch:2.15.0",
+            "env": [
+              {
+                "name": "discovery.type",
+                "value": "single-node"
+              },
+              {
+                "name": "DISABLE_SECURITY_PLUGIN",
+                "value": "true"
+              },
+              {
+                "name": "DISABLE_INSTALL_DEMO_CONFIG",
+                "value": "true"
+              },
+              {
+                "name": "OPENSEARCH_JAVA_OPTS",
+                "value": "-Xms384m -Xmx384m"
+              }
+            ],
+            "volumeMounts": [
+              {
+                "name": "search-data",
+                "mountPath": "/usr/share/opensearch/data"
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "50m",
+                "memory": "64Mi"
+              },
+              "limits": {
+                "cpu": "2",
+                "memory": "1Gi"
+              }
+            },
+            "readinessProbe": {
+              "tcpSocket": {
+                "port": 9200
+              },
+              "periodSeconds": 5
+            }
+          }
+        ],
+        "securityContext": {
+          "fsGroup": 1000
+        }
+      }
+    }
+  }
+}
+---
+{
+  "apiVersion": "v1",
+  "kind": "PersistentVolumeClaim",
+  "metadata": {
+    "name": "graylog-data"
+  },
+  "spec": {
+    "accessModes": [
+      "ReadWriteOnce"
+    ],
+    "resources": {
+      "requests": {
+        "storage": "1Gi"
+      }
+    }
+  }
+}
+---
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "graylog"
+  },
+  "spec": {
+    "selector": {
+      "app": "graylog"
+    },
+    "ports": [
+      {
+        "name": "ui",
+        "port": 9000,
+        "protocol": "TCP"
+      },
+      {
+        "name": "gelf",
+        "port": 12201,
+        "protocol": "UDP"
+      }
+    ]
+  }
+}
+---
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "graylog"
+  },
+  "spec": {
+    "replicas": 1,
+    "strategy": {
+      "type": "Recreate"
+    },
+    "selector": {
+      "matchLabels": {
+        "app": "graylog"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "graylog"
+        }
+      },
+      "spec": {
+        "volumes": [
+          {
+            "name": "graylog-data",
+            "persistentVolumeClaim": {
+              "claimName": "graylog-data"
+            }
+          }
+        ],
+        "containers": [
+          {
+            "name": "graylog",
+            "image": "graylog/graylog:6.1",
+            "env": [
+              {
+                "name": "GRAYLOG_PASSWORD_SECRET",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "exchange-secrets",
+                    "key": "GRAYLOG_SECRET"
+                  }
+                }
+              },
+              {
+                "name": "GRAYLOG_ROOT_PASSWORD_SHA2",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "exchange-secrets",
+                    "key": "GRAYLOG_HASH"
+                  }
+                }
+              },
+              {
+                "name": "GRAYLOG_HTTP_BIND_ADDRESS",
+                "value": "0.0.0.0:9000"
+              },
+              {
+                "name": "GRAYLOG_HTTP_EXTERNAL_URI",
+                "value": "http://localhost:9000/"
+              },
+              {
+                "name": "GRAYLOG_MONGODB_URI",
+                "value": "mongodb://mongo:27017/graylog"
+              },
+              {
+                "name": "GRAYLOG_ELASTICSEARCH_HOSTS",
+                "value": "http://opensearch:9200"
+              },
+              {
+                "name": "GRAYLOG_SERVER_JAVA_OPTS",
+                "value": "-Xms256m -Xmx512m -XX:+UseG1GC"
+              }
+            ],
+            "volumeMounts": [
+              {
+                "name": "graylog-data",
+                "mountPath": "/usr/share/graylog/data/journal"
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "50m",
+                "memory": "64Mi"
+              },
+              "limits": {
+                "cpu": "2",
+                "memory": "1Gi"
+              }
+            },
+            "readinessProbe": {
+              "tcpSocket": {
+                "port": 9000
+              },
+              "periodSeconds": 5
+            }
+          }
+        ],
+        "securityContext": {
+          "fsGroup": 1100
+        }
+      }
+    }
+  }
+}

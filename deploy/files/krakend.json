@@ -1,0 +1,268 @@
+{
+  "version": 3,
+  "name": "exchange",
+  "port": 8080,
+  "timeout": "90s",
+  "endpoints": [
+    {
+      "endpoint": "/auth/register",
+      "method": "POST",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Authorization",
+        "Content-Type",
+        "Accept",
+        "X-Request-ID",
+        "Traceparent",
+        "Tracestate"
+      ],
+      "input_query_strings": [
+        "after"
+      ],
+      "backend": [
+        {
+          "host": [
+            "http://auth:8080"
+          ],
+          "url_pattern": "/auth/register",
+          "method": "POST",
+          "encoding": "no-op"
+        }
+      ]
+    },
+    {
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Authorization",
+        "Content-Type",
+        "Accept",
+        "X-Request-ID",
+        "Traceparent",
+        "Tracestate"
+      ],
+      "input_query_strings": [
+        "after"
+      ],
+      "backend": [
+        {
+          "host": [
+            "http://auth:8080"
+          ],
+          "url_pattern": "/auth/login",
+          "method": "POST",
+          "encoding": "no-op"
+        }
+      ]
+    },
+    {
+      "endpoint": "/listings",
+      "method": "POST",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Authorization",
+        "Content-Type",
+        "Accept",
+        "X-Request-ID",
+        "Traceparent",
+        "Tracestate"
+      ],
+      "input_query_strings": [
+        "after"
+      ],
+      "backend": [
+        {
+          "host": [
+            "http://listings:8080"
+          ],
+          "url_pattern": "/listings",
+          "method": "POST",
+          "encoding": "no-op"
+        }
+      ]
+    },
+    {
+      "endpoint": "/listings/{id}",
+      "method": "PUT",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Authorization",
+        "Content-Type",
+        "Accept",
+        "X-Request-ID",
+        "Traceparent",
+        "Tracestate"
+      ],
+      "input_query_strings": [
+        "after"
+      ],
+      "backend": [
+        {
+          "host": [
+            "http://listings:8080"
+          ],
+          "url_pattern": "/listings/{id}",
+          "method": "PUT",
+          "encoding": "no-op"
+        }
+      ]
+    },
+    {
+      "endpoint": "/deals",
+      "method": "GET",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Authorization",
+        "Content-Type",
+        "Accept",
+        "X-Request-ID",
+        "Traceparent",
+        "Tracestate"
+      ],
+      "input_query_strings": [
+        "after"
+      ],
+      "backend": [
+        {
+          "host": [
+            "http://deals:8080"
+          ],
+          "url_pattern": "/deals",
+          "method": "GET",
+          "encoding": "no-op"
+        }
+      ]
+    },
+    {
+      "endpoint": "/deals/{id}",
+      "method": "GET",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Authorization",
+        "Content-Type",
+        "Accept",
+        "X-Request-ID",
+        "Traceparent",
+        "Tracestate"
+      ],
+      "input_query_strings": [
+        "after"
+      ],
+      "backend": [
+        {
+          "host": [
+            "http://deals:8080"
+          ],
+          "url_pattern": "/deals/{id}",
+          "method": "GET",
+          "encoding": "no-op"
+        }
+      ]
+    },
+    {
+      "endpoint": "/deals/{id}/decision",
+      "method": "POST",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Authorization",
+        "Content-Type",
+        "Accept",
+        "X-Request-ID",
+        "Traceparent",
+        "Tracestate"
+      ],
+      "input_query_strings": [
+        "after"
+      ],
+      "backend": [
+        {
+          "host": [
+            "http://deals:8080"
+          ],
+          "url_pattern": "/deals/{id}/decision",
+          "method": "POST",
+          "encoding": "no-op"
+        }
+      ]
+    },
+    {
+      "endpoint": "/deals/{id}/events",
+      "method": "GET",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Authorization",
+        "Content-Type",
+        "Accept",
+        "X-Request-ID",
+        "Traceparent",
+        "Tracestate"
+      ],
+      "input_query_strings": [
+        "after"
+      ],
+      "backend": [
+        {
+          "host": [
+            "http://deals:8080"
+          ],
+          "url_pattern": "/deals/{id}/events",
+          "method": "GET",
+          "encoding": "no-op"
+        }
+      ]
+    },
+    {
+      "endpoint": "/listings",
+      "method": "GET",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Authorization",
+        "Content-Type",
+        "Accept",
+        "X-Request-ID",
+        "Traceparent",
+        "Tracestate"
+      ],
+      "input_query_strings": [
+        "after"
+      ],
+      "backend": [
+        {
+          "host": [
+            "http://listings:8080"
+          ],
+          "url_pattern": "/listings",
+          "method": "GET",
+          "encoding": "no-op"
+        }
+      ]
+    },
+    {
+      "endpoint": "/listings/{id}",
+      "method": "DELETE",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Authorization",
+        "Content-Type",
+        "Accept",
+        "X-Request-ID",
+        "Traceparent",
+        "Tracestate"
+      ],
+      "input_query_strings": [
+        "after"
+      ],
+      "backend": [
+        {
+          "host": [
+            "http://listings:8080"
+          ],
+          "url_pattern": "/listings/{id}",
+          "method": "DELETE",
+          "encoding": "no-op"
+        }
+      ]
+    }
+  ]
+}

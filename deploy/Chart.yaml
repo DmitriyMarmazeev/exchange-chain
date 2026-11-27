@@ -1,0 +1,5 @@
+apiVersion: v2
+name: exchange-chain
+description: Multi-party exchange demo for Minikube
+type: application
+version: 0.1.0
